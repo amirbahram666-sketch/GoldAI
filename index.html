@@ -66,31 +66,36 @@ function calculate(){
  else{$('diff').textContent='—';$('pct').textContent='—';}
 }
 async function refresh(){
- $('feedStatus').textContent='در حال دریافت قیمت انس…';
+ $('feedStatus').textContent='در حال دریافت قیمت انس از Kitco…';
  let p=0, source='', updated='';
  try{
-  const r=await fetch('https://api.gold-api.com/price/XAU',{cache:'no-store'});
-  if(!r.ok) throw new Error('Gold API HTTP '+r.status);
-  const j=await r.json(); p=Number(j.price);
-  if(!(p>0)) throw new Error('Gold API data invalid');
-  source='Gold API'; updated=j.updatedAt||'';
- }catch(primaryError){
+  const kitcoUrl='https://www.kitco.com/price/precious-metals?Currency=USD&Symbol=GOLD&langId=EN&multiCurrency=true';
+  const proxyUrl='https://api.allorigins.win/raw?url='+encodeURIComponent(kitcoUrl);
+  const r=await fetch(proxyUrl,{cache:'no-store'});
+  if(!r.ok) throw new Error('Proxy HTTP '+r.status);
+  const html=await r.text();
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  const pageText=(doc.body?.innerText||doc.body?.textContent||'').replace(/\\s+/g,' ');
+  const match=pageText.match(/World Spot Price[\\s\\S]{0,1200}?Gold\\s*\\$?\\s*([\\d,]+(?:\\.\\d+)?)/i)
+    ||pageText.match(/\\bGold\\s*\\$?\\s*([\\d,]+\\.\\d{2})\\b/i);
+  if(!match) throw new Error('Kitco quote not found');
+  p=Number(match[1].replace(/,/g,''));
+  if(!(p>1000&&p<10000)) throw new Error('Kitco quote invalid');
+  source='Kitco (از طریق واسطه عمومی)';
+ }catch(kitcoError){
   try{
-   const r=await fetch('https://xaus.com/api/v1/spot?compact=1',{cache:'no-store'});
-   if(!r.ok) throw new Error('XAUS HTTP '+r.status);
-   const j=await r.json();
-   p=Number(j.xau?.price||j.spot_usd_oz);
-   if(!(p>0)) throw new Error('XAUS data invalid');
-   source='XAUS (منبع جایگزین)';
-   updated=j.price_as_of||j.updated_at||j.data_state?.as_of||'';
-   if(j.stale||j.data_state?.status==='stale') source+=' · داده قدیمی';
+   const r=await fetch('https://api.gold-api.com/price/XAU',{cache:'no-store'});
+   if(!r.ok) throw new Error('Gold API HTTP '+r.status);
+   const j=await r.json(); p=Number(j.price);
+   if(!(p>0)) throw new Error('Gold API data invalid');
+   source='Gold API (جایگزین؛ نه Kitco)';
   }catch(fallbackError){
-   $('feedStatus').textContent='دریافت انس از هر دو منبع ناموفق بود؛ اتصال اینترنت را بررسی کنید یا قیمت را دستی وارد کنید.';
+   $('feedStatus').textContent='دریافت انس از Kitco و منبع جایگزین ناموفق بود؛ قیمت را دستی وارد کنید.';
    return;
   }
  }
  $('ounce').value=p.toFixed(2);
- $('feedStatus').textContent='انس جهانی: '+p.toFixed(2)+' دلار · منبع: '+source+(updated?' · زمان داده: '+updated:'')+' · دریافت: '+new Date().toLocaleTimeString('fa-IR');
+ $('feedStatus').textContent='انس جهانی: '+p.toFixed(2)+' دلار · منبع: '+source+' · دریافت: '+new Date().toLocaleTimeString('fa-IR');
  calculate();
 }
 async function refreshLocalMarket(){
