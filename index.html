@@ -103,9 +103,18 @@ async function refreshLocalMarket(){
  status.textContent='در حال دریافت دلار و طلای ۱۸ عیار…';
  try{
   const url='https://raw.githubusercontent.com/hidevs/tabloo/main/data/popular.json';
-  const r=await fetch(url,{cache:'no-store'});
-  if(!r.ok) throw new Error('HTTP '+r.status);
-  const payload=await r.json();
+  let payload=null, directError='';
+  try {
+   const r=await fetch(url,{cache:'no-store'});
+   if(!r.ok) throw new Error('HTTP '+r.status);
+   payload=await r.json();
+  } catch(e) {
+   directError=String(e);
+   const proxy='https://api.allorigins.win/raw?url='+encodeURIComponent(url);
+   const r=await fetch(proxy,{cache:'no-store'});
+   if(!r.ok) throw new Error('Direct: '+directError+' · Proxy HTTP '+r.status);
+   payload=await r.json();
+  }
   const usd=payload.data?.find(x=>x.symbol==='USD_IRR_FREE');
   const gold=payload.data?.find(x=>x.symbol==='GOLD_18K_IRR');
   if(!usd||!gold||!(Number(usd.price)>0)||!(Number(gold.price)>0)) throw new Error('داده دلار یا طلا موجود نیست');
