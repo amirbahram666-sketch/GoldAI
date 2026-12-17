@@ -75,9 +75,9 @@ async function refresh(){
   if(!r.ok) throw new Error('Proxy HTTP '+r.status);
   const html=await r.text();
   const doc=new DOMParser().parseFromString(html,'text/html');
-  const pageText=(doc.body?.innerText||doc.body?.textContent||'').replace(/\\s+/g,' ');
-  const match=pageText.match(/World Spot Price[\\s\\S]{0,1200}?Gold\\s*\\$?\\s*([\\d,]+(?:\\.\\d+)?)/i)
-    ||pageText.match(/\\bGold\\s*\\$?\\s*([\\d,]+\\.\\d{2})\\b/i);
+  const pageText=(doc.body?.innerText||doc.body?.textContent||'').replace(/\s+/g,' ');
+  const match=pageText.match(/World Spot Price[\s\S]{0,1200}?Gold\s*\\$?\s*([\\d,]+(?:\\.\\d+)?)/i)
+    ||pageText.match(/\\bGold\s*\\$?\s*([\\d,]+\\.\\d{2})\\b/i);
   if(!match) throw new Error('Kitco quote not found');
   p=Number(match[1].replace(/,/g,''));
   if(!(p>1000&&p<10000)) throw new Error('Kitco quote invalid');
