@@ -34,9 +34,11 @@ footer{text-align:center;color:#71818a;font-size:11px;padding:12px 0 28px}
 <div class="actions"><button class="secondary" id="refresh">دریافت انس آنلاین</button><button class="secondary" id="auto">به‌روزرسانی خودکار: خاموش</button></div>
 <p class="status" id="feedStatus">برای دریافت قیمت آنلاین، دکمه دریافت انس را بزنید. در صورت در دسترس نبودن سرویس، عدد را دستی وارد کنید.</p>
 <label for="usd">دلار آزاد (تومان)</label>
-<input id="usd" type="number" inputmode="decimal" placeholder="قیمت دلار را وارد کنید">
-<label for="market">قیمت بازار هر گرم طلای ۱۸ عیار (تومان، اختیاری)</label>
-<input id="market" type="number" inputmode="numeric" placeholder="برای مقایسه وارد کنید">
+<input id="usd" type="number" inputmode="decimal" placeholder="دریافت خودکار از منبع بازار">
+<label for="market">قیمت بازار هر گرم طلای ۱۸ عیار (تومان)</label>
+<input id="market" type="number" inputmode="numeric" placeholder="دریافت خودکار از منبع بازار">
+<div class="actions"><button class="secondary" id="localRefresh">دریافت دلار و طلای ۱۸ عیار</button></div>
+<p class="status" id="localStatus">منبع داده: TGJU از طریق Tabloo؛ انتشار داده‌ها با فاصله حدود ۳۰ دقیقه.</p>
 <div class="actions"><button id="calc">محاسبه</button></div>
 </section>
 <section class="card">
@@ -47,7 +49,7 @@ footer{text-align:center;color:#71818a;font-size:11px;padding:12px 0 28px}
 <p class="note">فرمول تقریبی: انس × دلار آزاد ÷ ۳۱٫۱۰۳۴۷۶۸ × ۰٫۷۵. این عدد ارزش نظری فلز است و اجرت، مالیات، حباب، اختلاف خریدوفروش و هزینه‌های بازار را شامل نمی‌شود.</p>
 </section>
 <section class="card">
-<h2>ملاحظات</h2><p class="note">قیمت انس از یک سرویس عمومی دریافت می‌شود و ممکن است موقتاً قطع یا با تأخیر باشد. نرخ دلار آزاد در این نسخه دستی است؛ نرخ‌های عمومی اینترنتی لزوماً نرخ بازار آزاد ایران نیستند. پیش از معامله، اعداد را با منبع معاملاتی خود تطبیق دهید.</p>
+<h2>ملاحظات</h2><p class="note">دلار آزاد و طلای ۱۸ عیار از داده عمومی TGJU از طریق پروژه Tabloo دریافت می‌شوند؛ این منبع رسمی اتحادیه نیست و داده‌ها تقریباً هر ۳۰ دقیقه منتشر می‌شوند. قیمت انس از سرویس عمومی جداگانه دریافت می‌شود. در صورت قدیمی بودن داده یا قطع سرویس، وضعیت در برنامه نمایش داده می‌شود. پیش از معامله، اعداد را با منبع معاملاتی خود تطبیق دهید.</p>
 </section>
 <footer>GOLD AI · نسخه آزمایشی</footer>
 </main>
@@ -56,10 +58,10 @@ const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:0})+' تومان';
 function calculate(){
  const x=Number($('ounce').value), d=Number($('usd').value), m=Number($('market').value);
- if(!(x>0&&d>0)){ $('feedStatus').textContent='لطفاً قیمت انس و دلار را با عدد معتبر وارد کنید.'; return; }
+ if(!(x>0&&d>0)){ $('feedStatus').textContent='برای محاسبه ارزش نظری، قیمت انس و دلار باید معتبر باشند.'; return; }
  const v=x*d/31.1034768*.75;
  $('intrinsic').textContent=fmt(v);
- $('marketOut').textContent=m>0?fmt(m):'وارد نشده';
+ $('marketOut').textContent=m>0?fmt(m):'دریافت نشده';
  if(m>0){const diff=m-v,p=diff/v*100;$('diff').textContent=(diff>0?'+':'')+fmt(diff);$('diff').className=diff>0?'bad':'good';$('pct').textContent=p.toFixed(2)+'٪';}
  else{$('diff').textContent='—';$('pct').textContent='—';}
 }
@@ -70,16 +72,45 @@ async function refresh(){
   if(!r.ok) throw new Error('HTTP '+r.status);
   const j=await r.json(); const p=Number(j.price);
   if(!(p>0)) throw new Error('داده نامعتبر');
-  $('ounce').value=p.toFixed(2);$('feedStatus').textContent='قیمت انس دریافت شد: '+p.toFixed(2)+' دلار. زمان دریافت: '+new Date().toLocaleTimeString('fa-IR');calculate();
- }catch(e){$('feedStatus').textContent='دریافت آنلاین ناموفق بود؛ اتصال اینترنت یا محدودیت سرویس را بررسی کنید و قیمت انس را دستی وارد کنید.';}
+  $('ounce').value=p.toFixed(2);
+  $('feedStatus').textContent='انس جهانی: '+p.toFixed(2)+' دلار · دریافت: '+new Date().toLocaleTimeString('fa-IR');
+  calculate();
+ }catch(e){$('feedStatus').textContent='دریافت انس ناموفق بود؛ اتصال یا سرویس را بررسی کنید و در صورت نیاز دستی وارد کنید.';}
+}
+async function refreshLocalMarket(){
+ const status=$('localStatus');
+ status.textContent='در حال دریافت دلار و طلای ۱۸ عیار…';
+ try{
+  const url='https://raw.githubusercontent.com/hidevs/tabloo/main/data/popular.json';
+  const r=await fetch(url,{cache:'no-store'});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const payload=await r.json();
+  const usd=payload.data?.find(x=>x.symbol==='USD_IRR_FREE');
+  const gold=payload.data?.find(x=>x.symbol==='GOLD_18K_IRR');
+  if(!usd||!gold||!(Number(usd.price)>0)||!(Number(gold.price)>0)) throw new Error('داده دلار یا طلا موجود نیست');
+  $('usd').value=Math.round(Number(usd.price));
+  $('market').value=Math.round(Number(gold.price));
+  const updated=payload.meta?.published_at||usd.checked_at||'نامشخص';
+  const stale=Boolean(usd.stale||gold.stale||payload.meta?.stale);
+  status.textContent='دلار: '+fmt(usd.price)+' · طلای ۱۸: '+fmt(gold.price)+' · انتشار داده: '+updated+(stale?' · هشدار: بخشی از داده‌ها ممکن است قدیمی باشد.':' · وضعیت منبع: تازه')+' · منبع: TGJU / Tabloo';
+  calculate();
+ }catch(e){
+  status.textContent='دریافت دلار و طلا ناموفق بود. اتصال اینترنت را بررسی کنید؛ می‌توانید مقادیر را دستی وارد کنید.';
+ }
 }
 let timer=null;
 $('refresh').addEventListener('click',refresh);
+$('localRefresh').addEventListener('click',refreshLocalMarket);
 $('calc').addEventListener('click',calculate);
 $('auto').addEventListener('click',()=>{
  if(timer){clearInterval(timer);timer=null;$('auto').textContent='به‌روزرسانی خودکار: خاموش';}
- else{refresh();timer=setInterval(refresh,60000);$('auto').textContent='به‌روزرسانی خودکار: روشن';}
+ else{
+  refresh();refreshLocalMarket();
+  timer=setInterval(()=>{refresh();refreshLocalMarket();},30*60*1000);
+  $('auto').textContent='به‌روزرسانی خودکار: روشن (۳۰ دقیقه)';
+ }
 });
+refreshLocalMarket();
 calculate();
 </script>
 </body></html>
