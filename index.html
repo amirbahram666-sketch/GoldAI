@@ -30,15 +30,15 @@ footer{text-align:center;color:#71818a;font-size:11px;padding:12px 0 28px}
 <section class="card">
 <h2>اطلاعات بازار</h2>
 <label for="ounce">انس جهانی طلا (دلار)</label>
-<input id="ounce" type="number" inputmode="decimal" value="4300" min="0">
-<div class="actions"><button class="secondary" id="refresh">دریافت انس آنلاین</button><button class="secondary" id="auto">به‌روزرسانی خودکار: خاموش</button></div>
-<p class="status" id="feedStatus">برای دریافت قیمت آنلاین، دکمه دریافت انس را بزنید. در صورت در دسترس نبودن سرویس، عدد را دستی وارد کنید.</p>
+<input id="ounce" type="number" inputmode="decimal" value="" placeholder="در حال دریافت..." min="0">
+<div class="actions"><button class="secondary" id="refresh">دریافت انس آنلاین</button><button class="secondary" id="auto">به‌روزرسانی خودکار: روشن</button></div>
+<p class="status" id="feedStatus">در حال دریافت خودکار قیمت انس...</p>
 <label for="usd">دلار آزاد (تومان)</label>
 <input id="usd" type="number" inputmode="decimal" placeholder="دریافت خودکار از منبع بازار">
 <label for="market">قیمت بازار هر گرم طلای ۱۸ عیار (تومان)</label>
 <input id="market" type="number" inputmode="numeric" placeholder="دریافت خودکار از منبع بازار">
 <div class="actions"><button class="secondary" id="localRefresh">دریافت دلار و طلای ۱۸ عیار</button></div>
-<p class="status" id="localStatus">منبع داده: TGJU از طریق Tabloo؛ انتشار داده‌ها با فاصله حدود ۳۰ دقیقه.</p>
+<p class="status" id="localStatus">منبع: TGJU از طریق Tabloo · زمان انتشار داده و تازگی آن پس از دریافت نمایش داده می‌شود.</p>
 <div class="actions"><button id="calc">محاسبه</button></div>
 </section>
 <section class="card">
@@ -117,27 +117,36 @@ async function refreshLocalMarket(){
   if(!usd||!gold||!(Number(usd.price)>0)||!(Number(gold.price)>0)) throw new Error('داده دلار یا طلا موجود نیست');
   $('usd').value=Math.round(Number(usd.price));
   $('market').value=Math.round(Number(gold.price));
-  const updated=payload.meta?.published_at||usd.checked_at||'نامشخص';
-  const stale=Boolean(usd.stale||gold.stale||payload.meta?.stale);
-  status.textContent='دلار: '+fmt(usd.price)+' · طلای ۱۸: '+fmt(gold.price)+' · انتشار داده: '+updated+(stale?' · هشدار: بخشی از داده‌ها ممکن است قدیمی باشد.':' · وضعیت منبع: تازه')+' · منبع: TGJU / Tabloo';
+  const updated=payload.meta?.published_at||usd.timestamp||gold.timestamp||usd.checked_at;
+  if(!updated) throw new Error('زمان انتشار داده موجود نیست');
+  const ageMinutes=Math.max(0,(Date.now()-new Date(updated).getTime())/60000);
+  const stale=Boolean(usd.stale||gold.stale||payload.meta?.stale||!Number.isFinite(ageMinutes)||ageMinutes>45);
+  const timeText=new Date(updated).toLocaleString('fa-IR');
+  status.textContent='دلار: '+fmt(usd.price)+' · طلای ۱۸: '+fmt(gold.price)+' · زمان داده: '+timeText+' · '+(stale?'هشدار: داده منبع قدیمی/علامت‌گذاری‌شده است؛ قیمت زنده محسوب نمی‌شود.':'داده تازه است')+' · منبع: TGJU / Tabloo';
   calculate();
  }catch(e){
   status.textContent='دریافت دلار و طلا ناموفق بود. اتصال اینترنت را بررسی کنید؛ می‌توانید مقادیر را دستی وارد کنید.';
  }
 }
 let timer=null;
-$('refresh').addEventListener('click',refresh);
-$('localRefresh').addEventListener('click',refreshLocalMarket);
+let refreshingOunce=false, refreshingLocal=false;
+const refreshOunceSafe=async()=>{if(refreshingOunce)return;refreshingOunce=true;try{await refresh();}finally{refreshingOunce=false;}};
+const refreshLocalSafe=async()=>{if(refreshingLocal)return;refreshingLocal=true;try{await refreshLocalMarket();}finally{refreshingLocal=false;}};
+$('refresh').addEventListener('click',refreshOunceSafe);
+$('localRefresh').addEventListener('click',refreshLocalSafe);
 $('calc').addEventListener('click',calculate);
+function startAuto(){
+ if(timer)return;
+ refreshOunceSafe();
+ refreshLocalSafe();
+ timer=setInterval(()=>{refreshOunceSafe();refreshLocalSafe();},10*60*1000);
+ $('auto').textContent='به‌روزرسانی خودکار: روشن (هر ۱۰ دقیقه)';
+}
 $('auto').addEventListener('click',()=>{
  if(timer){clearInterval(timer);timer=null;$('auto').textContent='به‌روزرسانی خودکار: خاموش';}
- else{
-  refresh();refreshLocalMarket();
-  timer=setInterval(()=>{refresh();refreshLocalMarket();},30*60*1000);
-  $('auto').textContent='به‌روزرسانی خودکار: روشن (۳۰ دقیقه)';
- }
+ else startAuto();
 });
-refreshLocalMarket();
+startAuto();
 calculate();
 </script>
 </body></html>
