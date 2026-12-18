@@ -124,14 +124,20 @@ function analyzeMarket(){
  }
 }
 async function fetchTabloo(){
- const url='https://raw.githubusercontent.com/hidevs/tabloo/main/data/popular.json';
- const r=await fetch(url+'?t='+Date.now(),{cache:'no-store'});
- if(!r.ok) throw new Error('Tabloo HTTP '+r.status);
- const payload=await r.json();
- if(!Array.isArray(payload.data)) throw new Error('ساختار داده Tabloo نامعتبر است');
+ const base='https://raw.githubusercontent.com/hidevs/tabloo/main/data/';
+ const [popularResponse,latestResponse]=await Promise.all([
+  fetch(base+'popular.json?t='+Date.now(),{cache:'no-store'}),
+  fetch(base+'latest-toman.json?t='+Date.now(),{cache:'no-store'})
+ ]);
+ if(!popularResponse.ok) throw new Error('Tabloo popular HTTP '+popularResponse.status);
+ if(!latestResponse.ok) throw new Error('Tabloo latest HTTP '+latestResponse.status);
+ const payload=await popularResponse.json();
+ const latest=await latestResponse.json();
+ if(!Array.isArray(payload.data)) throw new Error('ساختار popular.json نامعتبر است');
  const get=symbol=>payload.data.find(x=>x.symbol===symbol);
- const ounce=get('XAU_USD'), usd=get('USD_IRR_FREE'), gold=get('GOLD_18K_IRR');
- return {payload,ounce,usd,gold};
+ const all=Object.values(latest.data?.categories||{}).flat();
+ const ounce=all.find(x=>x.symbol==='XAU_USD');
+ return {payload,ounce,usd:get('USD_IRR_FREE'),gold:get('GOLD_18K_IRR')};
 }
 async function refresh(){
  $('feedStatus').textContent='در حال دریافت انس جهانی…';
