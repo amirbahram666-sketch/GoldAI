@@ -20,7 +20,7 @@ button.secondary{background:#30434f;color:white;border:1px solid #52636c}
 .big{font-size:27px;color:var(--gold);font-weight:bold;text-align:center;direction:ltr;padding:10px 0}
 .row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #344650;font-size:14px}
 .row:last-child{border:0}.muted,.note{color:var(--muted);font-size:12px;line-height:1.9}
-.good{color:#5bd69a}.bad{color:#ff8585}.status{font-size:12px;color:var(--muted);line-height:1.8}
+.good{color:#5bd69a}.bad{color:#ff8585}.status{font-size:12px;color:var(--muted);line-height:1.8}.signal{font-size:22px;font-weight:bold;text-align:center;padding:12px;border-radius:12px;background:#101820;margin:8px 0}.signal.buy{color:#5bd69a}.signal.sell{color:#ff8585}.signal.wait{color:var(--gold)}
 footer{text-align:center;color:#71818a;font-size:11px;padding:12px 0 28px}
 </style>
 </head>
@@ -49,6 +49,16 @@ footer{text-align:center;color:#71818a;font-size:11px;padding:12px 0 28px}
 <p class="note">فرمول تقریبی: انس × دلار آزاد ÷ ۳۱٫۱۰۳۴۷۶۸ × ۰٫۷۵. این عدد ارزش نظری فلز است و اجرت، مالیات، حباب، اختلاف خریدوفروش و هزینه‌های بازار را شامل نمی‌شود.</p>
 </section>
 <section class="card">
+<h2>تحلیل الگوریتمی و موقعیت معامله</h2>
+<div id="signal" class="signal wait">در انتظار داده معتبر</div>
+<div class="row"><span>فاصله قیمت بازار از ارزش نظری</span><strong id="signalGap">—</strong></div>
+<label for="threshold">آستانه اختلاف برای هشدار (درصد)</label>
+<input id="threshold" type="number" inputmode="decimal" min="0.1" max="10" step="0.1" value="1.5">
+<button id="analyze" class="secondary" style="width:100%;margin-top:12px">تحلیل دوباره بازار</button>
+<p id="signalReason" class="note">برای تحلیل، قیمت انس، دلار و طلای ۱۸ عیار باید دریافت شده باشند.</p>
+<p class="note">قاعده: اگر قیمت بازار به‌اندازه آستانه تعیین‌شده پایین‌تر از ارزش نظری باشد، «بررسی خرید»؛ اگر بالاتر باشد، «بررسی فروش/پرهیز از خرید گران»؛ در غیر این صورت «صبر». این فقط مقایسه قیمت است و روند، نقدشوندگی، حباب، کارمزد و شرایط شخصی شما را نمی‌سنجد.</p>
+</section>
+<section class="card">
 <h2>ملاحظات</h2><p class="note">دلار آزاد و طلای ۱۸ عیار از داده عمومی TGJU از طریق پروژه Tabloo دریافت می‌شوند؛ این منبع رسمی اتحادیه نیست و داده‌ها تقریباً هر ۳۰ دقیقه منتشر می‌شوند. قیمت انس از سرویس عمومی جداگانه دریافت می‌شود. در صورت قدیمی بودن داده یا قطع سرویس، وضعیت در برنامه نمایش داده می‌شود. پیش از معامله، اعداد را با منبع معاملاتی خود تطبیق دهید.</p>
 </section>
 <footer>GOLD AI · نسخه آزمایشی</footer>
@@ -58,12 +68,35 @@ const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:0})+' تومان';
 function calculate(){
  const x=Number($('ounce').value), d=Number($('usd').value), m=Number($('market').value);
- if(!(x>0&&d>0)){ $('feedStatus').textContent='برای محاسبه ارزش نظری، قیمت انس و دلار باید معتبر باشند.'; return; }
+ if(!(x>0&&d>0)){ $('feedStatus').textContent='برای محاسبه ارزش نظری، قیمت انس و دلار باید معتبر باشند.'; analyzeMarket(); return; }
  const v=x*d/31.1034768*.75;
  $('intrinsic').textContent=fmt(v);
  $('marketOut').textContent=m>0?fmt(m):'دریافت نشده';
  if(m>0){const diff=m-v,p=diff/v*100;$('diff').textContent=(diff>0?'+':'')+fmt(diff);$('diff').className=diff>0?'bad':'good';$('pct').textContent=p.toFixed(2)+'٪';}
  else{$('diff').textContent='—';$('pct').textContent='—';}
+ analyzeMarket();
+}
+function analyzeMarket(){
+ const x=Number($('ounce').value), d=Number($('usd').value), m=Number($('market').value);
+ const limit=Number($('threshold').value);
+ const signal=$('signal'), gap=$('signalGap'), reason=$('signalReason');
+ if(!(x>0&&d>0&&m>0&&limit>0)){
+  signal.textContent='در انتظار داده معتبر'; signal.className='signal wait'; gap.textContent='—';
+  reason.textContent='برای تحلیل، قیمت انس، دلار و طلای ۱۸ عیار باید معتبر باشند.'; return;
+ }
+ const theoretical=x*d/31.1034768*.75;
+ const deviation=(m-theoretical)/theoretical*100;
+ gap.textContent=(deviation>0?'+':'')+deviation.toFixed(2)+'٪';
+ if(deviation<=-limit){
+  signal.textContent='بررسی خرید'; signal.className='signal buy';
+  reason.textContent='قیمت بازار '+Math.abs(deviation).toFixed(2)+'٪ پایین‌تر از ارزش نظری محاسبه‌شده است. پیش از ورود، روند قیمت، اختلاف خریدوفروش و اصالت/عیار را بررسی کنید.';
+ } else if(deviation>=limit){
+  signal.textContent='بررسی فروش / پرهیز از خرید گران'; signal.className='signal sell';
+  reason.textContent='قیمت بازار '+deviation.toFixed(2)+'٪ بالاتر از ارزش نظری است. این اختلاف به‌تنهایی دلیل قطعی فروش نیست؛ هزینه‌ها و روند بازار را بررسی کنید.';
+ } else {
+  signal.textContent='فعلاً صبر'; signal.className='signal wait';
+  reason.textContent='اختلاف قیمت در محدوده ±'+limit.toFixed(1)+'٪ است و مزیت قیمتی معناداری طبق این قاعده دیده نمی‌شود.';
+ }
 }
 async function refresh(){
  $('feedStatus').textContent='در حال دریافت قیمت انس از منبع داخلی TGJU…';
@@ -135,6 +168,8 @@ const refreshLocalSafe=async()=>{if(refreshingLocal)return;refreshingLocal=true;
 $('refresh').addEventListener('click',refreshOunceSafe);
 $('localRefresh').addEventListener('click',refreshLocalSafe);
 $('calc').addEventListener('click',calculate);
+$('analyze').addEventListener('click',analyzeMarket);
+$('threshold').addEventListener('input',analyzeMarket);
 function startAuto(){
  if(timer)return;
  refreshOunceSafe();
