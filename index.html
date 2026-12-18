@@ -123,79 +123,43 @@ function analyzeMarket(){
   reason.textContent='اختلاف قیمت در محدوده ±'+limit.toFixed(1)+'٪ است و مزیت قیمتی معناداری طبق این قاعده دیده نمی‌شود.';
  }
 }
+async function fetchTabloo(){
+ const url='https://raw.githubusercontent.com/hidevs/tabloo/main/data/popular.json';
+ const r=await fetch(url+'?t='+Date.now(),{cache:'no-store'});
+ if(!r.ok) throw new Error('Tabloo HTTP '+r.status);
+ const payload=await r.json();
+ if(!Array.isArray(payload.data)) throw new Error('ساختار داده Tabloo نامعتبر است');
+ const get=symbol=>payload.data.find(x=>x.symbol===symbol);
+ const ounce=get('XAU_USD'), usd=get('USD_IRR_FREE'), gold=get('GOLD_18K_IRR');
+ return {payload,ounce,usd,gold};
+}
 async function refresh(){
- $('feedStatus').textContent='در حال دریافت انس جهانی از PriceOfGold.today…';
+ $('feedStatus').textContent='در حال دریافت انس جهانی…';
  try{
-  const page='https://www.priceofgold.today/';
-  const proxy='https://api.allorigins.win/raw?url='+encodeURIComponent(page);
-  const r=await fetch(proxy,{cache:'no-store'});
-  if(!r.ok) throw new Error('PriceOfGold.today proxy HTTP '+r.status);
-  const html=await r.text();
-  const doc=new DOMParser().parseFromString(html,'text/html');
-  const text=(doc.body?.innerText||doc.body?.textContent||'')
-   .replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
-   .replace(/[٬،]/g,',').replace(/\s+/g,' ');
-  const patterns=[
-   /Gold\s*[·•]\s*XAU\s*\/\s*USD\s*[·•]\s*Per\s*Troy\s*Ounce\s*\$?\s*([\d,]+(?:\.\d+)?)/i,
-   /XAU\s*\/\s*USD\s*[—–-]\s*Live\s*Spot\s*Price[\s\S]{0,500}?\$\s*([\d,]+(?:\.\d+)?)/i
-  ];
-  let match=null;
-  for(const re of patterns){match=text.match(re);if(match)break;}
-  if(!match) throw new Error('قیمت در متن صفحه PriceOfGold.today پیدا نشد');
-  const p=Number(match[1].replace(/,/g,''));
-  if(!(p>1000&&p<10000)) throw new Error('قیمت انس نامعتبر است: '+match[1]);
-  $('ounce').value=p.toFixed(2);
-  const dateMatch=text.match(/Market\s*data\s*[·•]\s*([^·•]{5,80})/i);
-  const sourceTime=dateMatch?dateMatch[1].trim():'زمان داده در صفحه پیدا نشد';
-  $('feedStatus').textContent='انس جهانی: '+p.toFixed(2)+' دلار · منبع: PriceOfGold.today · زمان داده منبع: '+sourceTime+' · دریافت: '+new Date().toLocaleTimeString('fa-IR');
+  const {payload,ounce}=await fetchTabloo();
+  if(!ounce||!(Number(ounce.price)>1000&&Number(ounce.price)<10000)) throw new Error('قیمت نماد XAU_USD در Tabloo موجود یا معتبر نیست');
+  $('ounce').value=Number(ounce.price).toFixed(2);
+  $('feedStatus').textContent='انس جهانی: '+Number(ounce.price).toFixed(2)+' دلار · منبع پشتیبان: Tabloo (نماد XAU_USD) · زمان قیمت: '+(ounce.timestamp_tehran||ounce.timestamp||'نامشخص')+' · انتشار داده: '+(payload.meta?.published_at||'نامشخص');
   calculate();
  }catch(e){
-  $('feedStatus').textContent='دریافت انس از PriceOfGold.today ناموفق بود: '+String(e.message||e)+' · برای جلوگیری از نمایش قیمت اشتباه، نرخ قبلی را معتبر فرض نکنید.';
-  console.error('PriceOfGold.today ounce error',e);
+  $('feedStatus').textContent='دریافت انس ناموفق بود: '+String(e.message||e);
+  console.error('XAU_USD error',e);
  }
 }
 async function refreshLocalMarket(){
  const status=$('localStatus');
- status.textContent='در حال دریافت دلار از Tabloo و طلای ۱۸ عیار از سایت طلا…';
+ status.textContent='در حال دریافت دلار و طلای ۱۸ عیار از Tabloo…';
  try{
-  const url='https://raw.githubusercontent.com/hidevs/tabloo/main/data/popular.json';
-  let payload=null, directError='';
-  try {
-   const r=await fetch(url,{cache:'no-store'});
-   if(!r.ok) throw new Error('HTTP '+r.status);
-   payload=await r.json();
-  } catch(e) {
-   directError=String(e);
-   const proxy='https://api.allorigins.win/raw?url='+encodeURIComponent(url);
-   const r=await fetch(proxy,{cache:'no-store'});
-   if(!r.ok) throw new Error('Dollar direct: '+directError+' · proxy HTTP '+r.status);
-   payload=await r.json();
-  }
-  const usd=payload.data?.find(x=>x.symbol==='USD_IRR_FREE');
-  if(!usd||!(Number(usd.price)>0)) throw new Error('داده دلار موجود نیست');
-
-  const goldUrl='https://www.tala.ir/ajax/price';
-  const goldProxy='https://api.allorigins.win/raw?url='+encodeURIComponent(goldUrl);
-  const goldResponse=await fetch(goldProxy,{cache:'no-store'});
-  if(!goldResponse.ok) throw new Error('Tala API HTTP '+goldResponse.status);
-  const goldPayload=await goldResponse.json();
-  const rawGold=String(goldPayload.gold?.gold_18k?.v??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٬،,\s]/g,'').replace(/[^0-9.]/g,'');
-  let goldPrice=Number(rawGold);
-  if(goldPrice>0&&goldPrice<5000000) goldPrice*=10;
-  else if(goldPrice>=100000000) goldPrice/=10;
-  if(!(goldPrice>1000000&&goldPrice<100000000)) throw new Error('قیمت طلای ۱۸ عیار سایت طلا نامعتبر است');
-
+  const {payload,usd,gold}=await fetchTabloo();
+  if(!usd||!(Number(usd.price)>0)) throw new Error('قیمت دلار آزاد موجود نیست');
+  if(!gold||!(Number(gold.price)>1000000&&Number(gold.price)<100000000)) throw new Error('قیمت طلای ۱۸ عیار موجود یا معتبر نیست');
   $('usd').value=Math.round(Number(usd.price));
-  $('market').value=Math.round(goldPrice);
-  const updated=goldPayload.gold?.gold_18k?.updated_at||goldPayload.updated_at||goldPayload.date||null;
-  const usdUpdated=payload.meta?.published_at||usd.timestamp||usd.checked_at||null;
-  const timeText=updated?new Date(updated).toLocaleString('fa-IR'):'زمان انتشار در API سایت طلا اعلام نشده';
-  const usdTime=usdUpdated?new Date(usdUpdated).toLocaleString('fa-IR'):'نامشخص';
-  status.textContent='دلار: '+fmt(usd.price)+' · منبع دلار: Tabloo · زمان داده دلار: '+usdTime+' | طلای ۱۸: '+fmt(goldPrice)+' · منبع طلا: tala.ir · زمان داده طلا: '+timeText+' · توجه: سایت طلا اعلام کرده نرخ‌ها لحظه‌ای نیستند و روزانه به‌روزرسانی می‌شوند.';
+  $('market').value=Math.round(Number(gold.price));
+  status.textContent='دلار آزاد: '+fmt(usd.price)+' · طلای ۱۸ عیار: '+fmt(gold.price)+' · منبع هر دو: Tabloo / TGJU · زمان دلار: '+(usd.timestamp_tehran||usd.timestamp||'نامشخص')+' · زمان طلا: '+(gold.timestamp_tehran||gold.timestamp||'نامشخص')+' · انتشار فایل: '+(payload.meta?.published_at||'نامشخص')+' · داده‌ها تقریباً هر ۳۰ دقیقه منتشر می‌شوند.';
   calculate();
  }catch(e){
-  status.textContent='دریافت ناموفق بود: '+String(e.message||e)+' · قیمت طلای ۱۸ از سایت طلا دریافت نشد؛ برای جلوگیری از نمایش عدد اشتباه، نرخ قبلی را معتبر فرض نکنید.';
-  console.error('Local market feed error',e);
+  status.textContent='دریافت دلار و طلا ناموفق بود: '+String(e.message||e);
+  console.error('Iran market data error',e);
  }
 }
 let timer=null;
