@@ -21,16 +21,23 @@ button.secondary{background:#30434f;color:white;border:1px solid #52636c}
 .row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #344650;font-size:14px}
 .row:last-child{border:0}.muted,.note{color:var(--muted);font-size:12px;line-height:1.9}
 .good{color:#5bd69a}.bad{color:#ff8585}.status{font-size:12px;color:var(--muted);line-height:1.8}.signal{font-size:22px;font-weight:bold;text-align:center;padding:12px;border-radius:12px;background:#101820;margin:8px 0}.signal.buy{color:#5bd69a}.signal.sell{color:#ff8585}.signal.wait{color:var(--gold)}
-.clock-card{max-width:680px;margin:16px auto 0;padding:16px 20px;text-align:center;background:#1b2a34;border:1px solid #52636c;border-radius:16px}.clock-label{font-size:12px;color:#aab7bf}.clock-time{font-size:34px;letter-spacing:2px;color:#e4bd62;font-weight:bold;direction:ltr;font-variant-numeric:tabular-nums;margin:5px 0}.clock-date{font-size:13px;color:#d4dde2}footer{text-align:center;color:#71818a;font-size:11px;padding:12px 0 28px}
+.clock-wrap{max-width:680px;margin:16px auto 0;padding:0 16px;display:grid;grid-template-columns:1fr 1fr;gap:10px}.clock-card{min-width:0;padding:14px 8px;text-align:center;background:#1b2a34;border:1px solid #52636c;border-radius:16px}.clock-label{font-size:12px;color:#aab7bf}.clock-time{font-size:clamp(23px,6vw,34px);letter-spacing:1px;color:#e4bd62;font-weight:bold;direction:ltr;font-variant-numeric:tabular-nums;margin:7px 0}.clock-date{font-size:12px;color:#d4dde2}footer{text-align:center;color:#71818a;font-size:11px;padding:12px 0 28px}
 </style>
 </head>
 <body>
 <header><h1>✦ GOLD AI</h1><p>پایشگر بازار طلا و محاسبه ارزش ذاتی</p></header>
+<div class="clock-wrap">
 <section class="clock-card" aria-label="ساعت رسمی ایران">
 <div class="clock-label">ساعت رسمی ایران · تهران</div>
 <div class="clock-time" id="iranClock" dir="ltr">--:--:--</div>
 <div class="clock-date" id="iranDate">در حال تنظیم ساعت…</div>
 </section>
+<section class="clock-card" aria-label="ساعت نیویورک">
+<div class="clock-label">ساعت نیویورک · آمریکا</div>
+<div class="clock-time" id="nyClock" dir="ltr">--:--:--</div>
+<div class="clock-date" id="nyDate">در حال تنظیم ساعت…</div>
+</section>
+</div>
 <main>
 <section class="card">
 <h2>اطلاعات بازار</h2>
@@ -72,10 +79,14 @@ button.secondary{background:#30434f;color:white;border:1px solid #52636c}
 const $=id=>document.getElementById(id);
 const iranTimeFormatter=new Intl.DateTimeFormat('fa-IR-u-nu-latn',{timeZone:'Asia/Tehran',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const iranDateFormatter=new Intl.DateTimeFormat('fa-IR',{timeZone:'Asia/Tehran',calendar:'persian',weekday:'long',year:'numeric',month:'long',day:'numeric'});
+const nyTimeFormatter=new Intl.DateTimeFormat('fa-IR-u-nu-latn',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+const nyDateFormatter=new Intl.DateTimeFormat('fa-IR',{timeZone:'America/New_York',calendar:'persian',weekday:'long',year:'numeric',month:'long',day:'numeric'});
 function updateIranClock(){
  const now=new Date();
  $('iranClock').textContent=iranTimeFormatter.format(now);
  $('iranDate').textContent=iranDateFormatter.format(now);
+ $('nyClock').textContent=nyTimeFormatter.format(now);
+ $('nyDate').textContent=nyDateFormatter.format(now);
 }
 updateIranClock();
 setInterval(updateIranClock,1000);
