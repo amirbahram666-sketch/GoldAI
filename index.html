@@ -70,6 +70,28 @@ button.secondary{background:#30434f;color:white;border:1px solid #52636c}
 <p id="signalReason" class="note">برای تحلیل، قیمت انس، دلار و طلای ۱۸ عیار باید دریافت شده باشند.</p>
 <p class="note">قاعده: اگر قیمت بازار به‌اندازه آستانه تعیین‌شده پایین‌تر از ارزش نظری باشد، «بررسی خرید»؛ اگر بالاتر باشد، «بررسی فروش/پرهیز از خرید گران»؛ در غیر این صورت «صبر». این فقط مقایسه قیمت است و روند، نقدشوندگی، حباب، کارمزد و شرایط شخصی شما را نمی‌سنجد.</p>
 </section>
+<section class="card" id="meltedGold">
+<h2>فرصت خرید و فروش طلای آب‌شده · عیار ۷۵۰</h2>
+<p class="note">این بخش فقط برای آب‌شده با مبنای عیار ۷۵۰ است. قیمت‌های زیر سطوح محاسباتی‌اند، نه نرخ قطعی معامله یا سفارش خریدوفروش.</p>
+<div class="row"><span>ارزش نظری هر گرم آب‌شده ۷۵۰</span><strong id="meltFair">—</strong></div>
+<label for="tradeMargin">حداقل اختلاف برای تشخیص فرصت (درصد)</label>
+<input id="tradeMargin" type="number" inputmode="decimal" min="0.1" max="10" step="0.1" value="1.5">
+<div class="row"><span>سطح بررسی خرید (۱٫۵٪ زیر ارزش نظری)</span><strong id="buyLevel" class="good">—</strong></div>
+<div class="row"><span>سطح بررسی فروش (۱٫۵٪ بالای ارزش نظری)</span><strong id="sellLevel" class="bad">—</strong></div>
+<div id="meltSignal" class="signal wait">در انتظار قیمت معتبر</div>
+<p id="meltReason" class="note">برای محاسبه فرصت‌ها، انس، دلار آزاد و قیمت بازار طلای ۱۸ عیار را دریافت کنید.</p>
+<div class="row"><span>قیمت فعلی بازار هر گرم</span><strong id="meltMarket">—</strong></div>
+<div class="row"><span>اختلاف قیمت بازار با ارزش نظری</span><strong id="meltDeviation">—</strong></div>
+<h2 style="margin-top:18px">محاسبه سود و زیان معامله آب‌شده</h2>
+<label for="meltWeight">وزن آب‌شده (گرم)</label>
+<input id="meltWeight" type="number" inputmode="decimal" min="0" step="0.001" placeholder="مثلاً ۲۰">
+<label for="meltEntry">قیمت خرید هر گرم (تومان)</label>
+<input id="meltEntry" type="number" inputmode="numeric" min="0" placeholder="قیمت خرید خودت">
+<div class="row"><span>ارزش فعلی وزن واردشده</span><strong id="meltCurrentValue">—</strong></div>
+<div class="row"><span>سود / زیان تقریبی</span><strong id="meltPL">—</strong></div>
+<button id="meltCalc" class="secondary" style="width:100%;margin-top:12px">محاسبه فرصت و سود/زیان</button>
+<p class="note">مبنای محاسبه، ارزش نظری انس × دلار ÷ ۳۱٫۱۰۳۴۷۶۸ × ۰٫۷۵ است. اختلاف واقعی خریدوفروش، کارمزد، انگ و عیارسنجی، مالیات و نقدشوندگی در این محاسبه لحاظ نشده‌اند؛ پیش از معامله نرخ قطعی را از معامله‌گر معتبر بگیرید.</p>
+</section>
 <section class="card">
 <h2>ملاحظات</h2><p class="note">دلار آزاد و طلای ۱۸ عیار از داده عمومی TGJU از طریق پروژه Tabloo دریافت می‌شوند؛ این منبع رسمی اتحادیه نیست و داده‌ها تقریباً هر ۳۰ دقیقه منتشر می‌شوند. قیمت انس از سرویس عمومی جداگانه دریافت می‌شود. در صورت قدیمی بودن داده یا قطع سرویس، وضعیت در برنامه نمایش داده می‌شود. پیش از معامله، اعداد را با منبع معاملاتی خود تطبیق دهید.</p>
 </section>
@@ -100,6 +122,35 @@ function calculate(){
  if(m>0){const diff=m-v,p=diff/v*100;$('diff').textContent=(diff>0?'+':'')+fmt(diff);$('diff').className=diff>0?'bad':'good';$('pct').textContent=p.toFixed(2)+'٪';}
  else{$('diff').textContent='—';$('pct').textContent='—';}
  analyzeMarket();
+}
+function analyzeMeltedGold(){
+ const x=Number($('ounce').value), d=Number($('usd').value), m=Number($('market').value);
+ const margin=Number($('tradeMargin').value), weight=Number($('meltWeight').value), entry=Number($('meltEntry').value);
+ const signal=$('meltSignal');
+ if(!(x>0&&d>0&&margin>0)){
+  $('meltFair').textContent='—';$('buyLevel').textContent='—';$('sellLevel').textContent='—';
+  $('meltMarket').textContent=m>0?fmt(m):'—';$('meltDeviation').textContent='—';
+  signal.textContent='در انتظار قیمت معتبر';signal.className='signal wait';
+  $('meltReason').textContent='برای محاسبه فرصت‌ها، انس و دلار معتبر لازم است.'; 
+ }else{
+  const fair=x*d/31.1034768*.75, buy=fair*(1-margin/100), sell=fair*(1+margin/100);
+  $('meltFair').textContent=fmt(fair);$('buyLevel').textContent=fmt(buy);$('sellLevel').textContent=fmt(sell);
+  $('meltMarket').textContent=m>0?fmt(m):'قیمت بازار دریافت نشده';
+  if(m>0){
+   const deviation=(m/fair-1)*100;
+   $('meltDeviation').textContent=(deviation>0?'+':'')+deviation.toFixed(2)+'٪';
+   if(deviation<=-margin){signal.textContent='فرصت احتمالی خرید آب‌شده';signal.className='signal buy';$('meltReason').textContent='قیمت بازار به آستانه خرید رسیده یا پایین‌تر است؛ قبل از خرید، نرخ نقدی، عیار و انگ را بررسی کنید.';}
+   else if(deviation>=margin){signal.textContent='فرصت احتمالی فروش آب‌شده';signal.className='signal sell';$('meltReason').textContent='قیمت بازار به آستانه فروش رسیده یا بالاتر است؛ هزینه خروج و نرخ واقعی تسویه را بررسی کنید.';}
+   else{signal.textContent='فعلاً انتظار';signal.className='signal wait';$('meltReason').textContent='قیمت بازار هنوز به محدوده تعیین‌شده خرید یا فروش نرسیده است.';}
+  }else{$('meltDeviation').textContent='—';signal.textContent='قیمت بازار ناموجود';signal.className='signal wait';$('meltReason').textContent='دریافت قیمت بازار طلای ۱۸ عیار را انجام دهید.';}
+ }
+ const fairNow=(x>0&&d>0)?x*d/31.1034768*.75:0;
+ if(weight>0&&entry>0&&m>0){
+  const current=m*weight, pl=(m-entry)*weight;
+  $('meltCurrentValue').textContent=fmt(current);
+  $('meltPL').textContent=(pl>0?'+':'')+fmt(pl);
+  $('meltPL').className=pl>=0?'good':'bad';
+ }else{$('meltCurrentValue').textContent='—';$('meltPL').textContent='—';$('meltPL').className='';}
 }
 function analyzeMarket(){
  const x=Number($('ounce').value), d=Number($('usd').value), m=Number($('market').value);
@@ -177,6 +228,10 @@ $('localRefresh').addEventListener('click',refreshLocalSafe);
 $('calc').addEventListener('click',calculate);
 $('analyze').addEventListener('click',analyzeMarket);
 $('threshold').addEventListener('input',analyzeMarket);
+$('tradeMargin').addEventListener('input',analyzeMeltedGold);
+$('meltCalc').addEventListener('click',analyzeMeltedGold);
+$('meltWeight').addEventListener('input',analyzeMeltedGold);
+$('meltEntry').addEventListener('input',analyzeMeltedGold);
 function startAuto(){
  if(timer)return;
  refreshOunceSafe();
@@ -190,5 +245,6 @@ $('auto').addEventListener('click',()=>{
 });
 startAuto();
 calculate();
+analyzeMeltedGold();
 </script>
 </body></html>
