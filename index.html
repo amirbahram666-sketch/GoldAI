@@ -115,13 +115,14 @@ setInterval(updateIranClock,1000);
 const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:0})+' تومان';
 function calculate(){
  const x=Number($('ounce').value), d=Number($('usd').value), m=Number($('market').value);
- if(!(x>0&&d>0)){ $('feedStatus').textContent='برای محاسبه ارزش نظری، قیمت انس و دلار باید معتبر باشند.'; analyzeMarket(); return; }
+ if(!(x>0&&d>0)){ $('feedStatus').textContent='برای محاسبه ارزش نظری، قیمت انس و دلار باید معتبر باشند.'; analyzeMarket(); analyzeMeltedGold(); return; }
  const v=x*d/31.1034768*.75;
  $('intrinsic').textContent=fmt(v);
  $('marketOut').textContent=m>0?fmt(m):'دریافت نشده';
  if(m>0){const diff=m-v,p=diff/v*100;$('diff').textContent=(diff>0?'+':'')+fmt(diff);$('diff').className=diff>0?'bad':'good';$('pct').textContent=p.toFixed(2)+'٪';}
  else{$('diff').textContent='—';$('pct').textContent='—';}
  analyzeMarket();
+ analyzeMeltedGold();
 }
 function analyzeMeltedGold(){
  const x=Number($('ounce').value), d=Number($('usd').value), m=Number($('market').value);
